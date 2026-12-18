@@ -1,5 +1,7 @@
 interface Env {
-  ASSETS: Fetcher;
+  ASSETS: {
+    fetch(request: Request): Promise<Response>;
+  };
 }
 
 /**
@@ -14,15 +16,16 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/")) {
-      return Response.json(
-        {
+      return new Response(
+        JSON.stringify({
           error: "API migration is not complete.",
           code: "MIGRATION_IN_PROGRESS",
           endpoint: url.pathname,
-        },
+        }),
         {
           status: 503,
           headers: {
+            "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
           },
         },
