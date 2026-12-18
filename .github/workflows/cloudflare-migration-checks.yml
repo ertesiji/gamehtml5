@@ -43,6 +43,35 @@ jobs:
       - name: Build Cloudflare Worker locally (no deploy)
         run: npm run build:cloudflare
 
+      - name: Smoke-test local Worker routing (no deployment)
+        run: |
+          set -euo pipefail
+          npm run dev:cloudflare -- --port 8787 > /tmp/rapidapk-cf-dev.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8787/ > /tmp/rapidapk-home.html; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" != "true" ]; then
+            cat /tmp/rapidapk-cf-dev.log
+            exit 1
+          fi
+
+          grep -q '<div id="root"></div>' /tmp/rapidapk-home.html
+          curl --fail --silent http://127.0.0.1:8787/apps > /tmp/rapidapk-spa-route.html
+          grep -q '<div id="root"></div>' /tmp/rapidapk-spa-route.html
+
+          api_status=$(curl --silent --output /tmp/rapidapk-api.json --write-out '%{http_code}' http://127.0.0.1:8787/api/store-state)
+          test "$api_status" = "503"
+          grep -q 'MIGRATION_IN_PROGRESS' /tmp/rapidapk-api.json
+
       - name: Commit lockfile refresh on migration branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/cloudflare-migration'
         run: |
