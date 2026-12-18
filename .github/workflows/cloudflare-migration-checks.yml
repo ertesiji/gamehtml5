@@ -9,7 +9,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -71,14 +71,3 @@ jobs:
           api_status=$(curl --silent --output /tmp/rapidapk-api.json --write-out '%{http_code}' http://127.0.0.1:8787/api/store-state)
           test "$api_status" = "503"
           grep -q 'MIGRATION_IN_PROGRESS' /tmp/rapidapk-api.json
-
-      - name: Commit lockfile refresh on migration branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/cloudflare-migration'
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: sync Cloudflare dependency lockfile [skip ci]"
-            git push
-          fi
