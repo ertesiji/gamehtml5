@@ -1,0 +1,69 @@
+# Cloudflare Migration Plan
+
+Target branch: `cloudflare-migration`  
+Production branch: `main` (untouched)  
+Deployment status: **not deployed**
+
+## Preservation rule
+
+The React frontend, existing routes, component structure, styling, and visual design are out of scope. Migration changes should be limited to runtime, API, persistence, secrets, and deployment configuration. Do not redesign or rewrite frontend pages.
+
+## Stage 1 — Static runtime foundation
+
+- Add a Workers entry point at `src/worker.ts`.
+- Add `wrangler.jsonc` with Vite build output `dist/` as Static Assets.
+- Preserve SPA route fallback.
+- Return an explicit 503 for API routes until their Cloudflare implementations are ready. This prevents a partially migrated API from appearing healthy.
+- No production deployment.
+
+## Existing API surface to preserve
+
+| Method | Path | Current purpose |
+|---|---|---|
+| GET | `/api/comments/:appId` | Read app comments |
+| POST | `/api/comments/:appId` | Create comment |
+| POST | `/api/comments/:appId/:commentId/like` | Like comment |
+| POST | `/api/comments/:appId/:commentId/reply` | Reply to comment |
+| POST | `/api/play-store/scrape` | Import Google Play metadata |
+| GET/POST | `/api/storage/config` | Read/write storage settings |
+| GET/POST | `/api/store-state` | Read/write catalog and site state |
+| POST | `/api/storage/mirror-apk` | Download and mirror APK |
+| GET | `/api/download-apk` | Proxy APK download |
+
+The Google site-verification route must also be retained.
+
+## Planned Cloudflare services
+
+- Workers + Static Assets: application runtime and frontend delivery.
+- D1: catalog state, users, comments, replies, and server-side settings.
+- R2: APK binaries and uploaded assets.
+- Worker Secrets: Gemini credentials and any external storage credentials.
+- Containers or a separate job service: Python/gplaydl APK acquisition, because a standard Worker cannot spawn a Python subprocess.
+
+Bindings will be added only when the corresponding service and schema are ready.
+
+## Security work required before API activation
+
+- Replace public read/write access to `/api/store-state` with authenticated, validated operations.
+- Never return passwords, API keys, bot tokens, or storage secrets to the browser.
+- Move admin authentication to server-side verification; remove reliance on a client-only session flag or embedded frontend fallback credential.
+- Protect storage configuration and APK mirroring endpoints.
+- Add input limits and abuse controls to comment endpoints.
+- Do not invent app version/size metadata when the upstream source does not provide it.
+
+## Testing and release gates
+
+1. Install dependencies and run the existing TypeScript check and Vite production build.
+2. Validate Worker bundling and static asset routing.
+3. Test every API method and route above against test bindings.
+4. Verify authentication, authorization, input validation, and secret redaction.
+5. Verify SPA routes, images, CSS, and frontend interactions remain unchanged.
+6. Review the branch diff and create a draft pull request for review.
+7. Deploy only after explicit approval.
+
+## Known migration blockers
+
+- Express server lifecycle and Vite middleware are not Worker request handlers.
+- JSON files and local filesystem persistence are not durable Worker storage.
+- `child_process.spawn("python3", ...)` is not supported in standard Workers.
+- The existing APK acquisition workflow therefore needs a separately designed execution environment.
