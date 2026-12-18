@@ -11,7 +11,7 @@ The React frontend, existing routes, component structure, styling, and visual de
 ## Stage 1 — Static runtime foundation
 
 - Add a Workers entry point at `src/worker.ts`.
-- Add `wrangler.jsonc` with Vite build output `dist/` as Static Assets.
+- Add `cloudflare.config.ts` using the Cloudflare CLI (`cf`) project configuration and Workers Static Assets.
 - Preserve SPA route fallback.
 - Return an explicit 503 for API routes until their Cloudflare implementations are ready. This prevents a partially migrated API from appearing healthy.
 - No production deployment.
@@ -68,9 +68,18 @@ Bindings will be added only when the corresponding service and schema are ready.
 - Add input limits and abuse controls to comment endpoints.
 - Do not invent app version/size metadata when the upstream source does not provide it.
 
+## Stage 3 — Cloudflare Vite v2 foundation
+
+- `vite.config.ts` retains the React and Tailwind plugins, aliases, and HMR settings, adding only the Cloudflare Vite plugin.
+- `cloudflare.config.ts` defines the `rapidapk` Worker, the current compatibility date, SPA fallback, `/api/*` Worker-first routing, and the static-assets binding.
+- `src/worker.ts` remains an explicit temporary API 503 gate until endpoint handlers are migrated. It does not silently serve the old Express API.
+- `.cloudflare/` is ignored by Git; generated Worker types are included in TypeScript checks.
+- Existing `dev`, `build`, `preview`, and `start` scripts remain. Cloudflare-specific scripts are separate.
+- No frontend TSX, CSS, visual assets, or component markup were changed in this stage.
+
 ## Testing and release gates
 
-A non-deploying GitHub Actions workflow was added for `npm ci`, `npm run lint`, and `npm run build`. At the time of this update, GitHub reports no run/status for the branch commits, so these checks are **pending**, not passed. The Worker-specific build and runtime tests still need to be added after Cloudflare CLI/Vite integration.
+A non-deploying GitHub Actions workflow was added for `npm ci`, `npm run lint`, and `npm run build`. At the time of this update, GitHub reports no run/status for the branch commits, so these checks are **pending**, not passed. The workflow now also runs `npm run build:cloudflare` as a local build check. It refreshes `package-lock.json` in CI and commits the lockfile back to this branch after a successful run; this step does not deploy.
 
 1. Install dependencies and run the existing TypeScript check and Vite production build.
 2. Validate Worker bundling and static asset routing.
@@ -82,7 +91,7 @@ A non-deploying GitHub Actions workflow was added for `npm ci`, `npm run lint`, 
 
 ## Known migration blockers
 
-- The current project pins Vite 6.2.3. Cloudflare Vite plugin 2.0 requires Vite 7 or later, so the Vite major upgrade must be isolated and verified before Cloudflare plugin integration.
+- The Cloudflare Vite plugin v2 uses `cloudflare.config.ts`, the `cf` CLI, and Vite 7 or later. The branch now upgrades Vite to `^7.1.12` and adds `@cloudflare/vite-plugin@^2` plus `cf@^1` as development dependencies. The original Express development/build scripts remain available; separate `dev:cloudflare` and `build:cloudflare` scripts are added.
 - Express server lifecycle and Vite middleware are not Worker request handlers.
 - JSON files and local filesystem persistence are not durable Worker storage.
 - `child_process.spawn("python3", ...)` is not supported in standard Workers.
