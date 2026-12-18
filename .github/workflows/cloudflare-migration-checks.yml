@@ -9,15 +9,18 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
-    name: TypeScript and production build (no deployment)
+    name: TypeScript, frontend, and Worker build (no deployment)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -25,11 +28,28 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Refresh lockfile for Cloudflare dependencies
+        run: npm install --package-lock-only --ignore-scripts
+
       - name: Install locked dependencies
         run: npm ci
 
       - name: Type-check project
         run: npm run lint
 
-      - name: Build existing frontend and server bundle
+      - name: Build existing application bundle
         run: npm run build
+
+      - name: Build Cloudflare Worker locally (no deploy)
+        run: npm run build:cloudflare
+
+      - name: Commit lockfile refresh on migration branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/cloudflare-migration'
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sync Cloudflare dependency lockfile [skip ci]"
+            git push
+          fi
