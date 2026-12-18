@@ -70,6 +70,8 @@ Bindings will be added only when the corresponding service and schema are ready.
 
 ## Testing and release gates
 
+A non-deploying GitHub Actions workflow was added for `npm ci`, `npm run lint`, and `npm run build`. At the time of this update, GitHub reports no run/status for the branch commits, so these checks are **pending**, not passed. The Worker-specific build and runtime tests still need to be added after Cloudflare CLI/Vite integration.
+
 1. Install dependencies and run the existing TypeScript check and Vite production build.
 2. Validate Worker bundling and static asset routing.
 3. Test every API method and route above against test bindings.
@@ -80,6 +82,7 @@ Bindings will be added only when the corresponding service and schema are ready.
 
 ## Known migration blockers
 
+- The current project pins Vite 6.2.3. Cloudflare Vite plugin 2.0 requires Vite 7 or later, so the Vite major upgrade must be isolated and verified before Cloudflare plugin integration.
 - Express server lifecycle and Vite middleware are not Worker request handlers.
 - JSON files and local filesystem persistence are not durable Worker storage.
 - `child_process.spawn("python3", ...)` is not supported in standard Workers.
