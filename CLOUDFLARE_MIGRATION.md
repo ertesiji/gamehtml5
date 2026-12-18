@@ -32,6 +32,23 @@ The React frontend, existing routes, component structure, styling, and visual de
 
 The Google site-verification route must also be retained.
 
+## Stage 2 — persistence and identity design
+
+The first D1 migration is `migrations/0001_initial.sql`. It creates:
+
+- `app_state`: catalog and site configuration JSON, with account records excluded from the public state payload.
+- `users`: normalized account records with password hash/salt/iteration fields; never plaintext passwords.
+- `auth_sessions`: hashes of opaque session tokens, with expiry and user foreign keys.
+- `comments` and `comment_replies`: normalized review and reply records.
+- `storage_config`: public settings separated from an encrypted secret payload.
+- `admin_audit_log`: trace of privileged changes.
+
+The frontend's current registration/login helpers are browser-local and compare plaintext passwords. The existing admin page also uses a browser-only session flag and contains a legacy credential fallback in source. The replacement must use server-side login/register/session/logout handlers, password hashing via Web Crypto PBKDF2, HttpOnly + Secure + SameSite cookies, origin checks on state-changing requests, and server-side role checks. The legacy embedded admin credential must be retired and rotated before any live API is enabled.
+
+Storage secrets must be encrypted before D1 persistence with an encryption key held only as a Worker Secret. The browser-facing storage-config response must redact all secret fields.
+
+No D1 database has been provisioned and this SQL migration has not yet been applied.
+
 ## Planned Cloudflare services
 
 - Workers + Static Assets: application runtime and frontend delivery.
